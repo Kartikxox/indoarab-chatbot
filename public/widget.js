@@ -15,6 +15,18 @@
   // ---- Styles ----
         const style = document.createElement('style');
   style.textContent = `
+      .ia-typing { display: flex; align-items: center; gap: 4px; padding: 9px 13px; }
+    .ia-typing span {
+      width: 6px; height: 6px; border-radius: 50%; background: #999;
+      animation: ia-bounce 1.4s infinite ease-in-out both;
+    }
+    .ia-typing span:nth-child(1) { animation-delay: -0.32s; }
+    .ia-typing span:nth-child(2) { animation-delay: -0.16s; }
+    .ia-typing span:nth-child(3) { animation-delay: 0s; }
+    @keyframes ia-bounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
     #ia-chat-bubble {
       position: fixed; bottom: 96px; right: 20px; width: 58px; height: 58px;
       border-radius: 50%; background: #111; color: #fff;
@@ -99,6 +111,19 @@
     body.appendChild(row);
     body.scrollTop = body.scrollHeight;
   }
+    function showTyping() {
+    const row = document.createElement('div');
+    row.className = 'ia-msg-row';
+    row.id = 'ia-typing-row';
+    row.innerHTML = `<div class="ia-msg bot ia-typing"><span></span><span></span><span></span></div>`;
+    body.appendChild(row);
+    body.scrollTop = body.scrollHeight;
+  }
+
+  function hideTyping() {
+    const row = document.getElementById('ia-typing-row');
+    if (row) row.remove();
+  }
 
   function renderQuickReplies(replies) {
     quickRepliesEl.innerHTML = '';
@@ -111,26 +136,58 @@
     });
   }
 
-  async function sendMessage(value, displayText) {
-    const isInit = value === '__init__';
-    if (!isInit) {
-      addMessage(displayText || value, 'user');
-      history.push({ role: 'user', content: displayText || value });
-    }
-    try {
-      const res = await fetch(`${API_BASE}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: value, history: history.slice(-6) })
-      });
-      const data = await res.json();
-      addMessage(data.reply, 'bot');
-      history.push({ role: 'model', content: data.reply });
-      renderQuickReplies(data.quickReplies);
-    } catch (e) {
-      addMessage("Sorry, something went wrong. Please try again in a bit.", 'bot');
-    }
+//    async function sendMessage(value, displayText) {
+//   const isInit = value === '__init__';
+//   if (!isInit) {
+//     addMessage(displayText || value, 'user');
+//     history.push({ role: 'user', content: displayText || value });
+//   }
+//   const typingStart = Date.now();
+//   showTyping();
+//   try {
+//     const res = await fetch(`${API_BASE}/api/chat`, {
+//       method: 'POST',
+//       headers: { 'Content-Type': 'application/json' },
+//       body: JSON.stringify({ message: value, history: history.slice(-6) })
+//     });
+//     const data = await res.json();
+//     const elapsed = Date.now() - typingStart;
+//     const remaining = Math.max(0, 500 - elapsed);
+//     setTimeout(() => {
+//       hideTyping();
+//       addMessage(data.reply, 'bot');
+//       history.push({ role: 'model', content: data.reply });
+//       renderQuickReplies(data.quickReplies);
+//     }, remaining);
+//   } catch (e) {
+//     hideTyping();
+//     addMessage("Sorry, something went wrong. Please try again in a bit.", 'bot');
+//   }
+// }
+    async function sendMessage(value, displayText) {
+  const isInit = value === '__init__';
+  if (!isInit) {
+    addMessage(displayText || value, 'user');
+    history.push({ role: 'user', content: displayText || value });
   }
+  showTyping();
+  await new Promise(r => setTimeout(r, 2000)); // TEMP: force 2s delay to test bubble
+  try {
+    const res = await fetch(`${API_BASE}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: value, history: history.slice(-6) })
+    });
+    const data = await res.json();
+    hideTyping();
+    addMessage(data.reply, 'bot');
+    history.push({ role: 'model', content: data.reply });
+    renderQuickReplies(data.quickReplies);
+  } catch (e) {
+    hideTyping();
+    addMessage("Sorry, something went wrong. Please try again in a bit.", 'bot');
+  }
+}  
 
   sendBtn.onclick = () => {
     const val = input.value.trim();
@@ -148,3 +205,4 @@
     }
   };
 })();
+
